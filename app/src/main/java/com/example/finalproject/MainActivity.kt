@@ -5,18 +5,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.finalproject.data.FinanceDatabase
+import com.example.finalproject.data.FinanceRepository
 import com.example.finalproject.screens.AddEditTransactionScreen
 import com.example.finalproject.screens.CategoryManagementScreen
 import com.example.finalproject.screens.HomeScreen
 import com.example.finalproject.screens.TransactionListScreen
 import com.example.finalproject.ui.theme.FinalProjectTheme
 import com.example.finalproject.viewmodel.FinanceViewModel
+import com.example.finalproject.viewmodel.FinanceViewModelFactory
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +38,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun FinanceApp() {
     val navController = rememberNavController()
-    val viewModel: FinanceViewModel = viewModel()
+
+    val context = LocalContext.current
+    val repository = remember {
+        val database = FinanceDatabase.getDatabase(context)
+        FinanceRepository(database.transactionDao(), database.categoryDao())
+    }
+    val viewModel: FinanceViewModel = viewModel(
+        factory = FinanceViewModelFactory(repository)
+    )
 
     NavHost(navController = navController, startDestination = "home") {
 

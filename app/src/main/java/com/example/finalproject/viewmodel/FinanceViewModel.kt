@@ -1,10 +1,9 @@
 package com.example.finalproject.viewmodel
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.finalproject.data.Category
-import com.example.finalproject.data.FinanceDatabase
+import com.example.finalproject.data.FinanceRepository
 import com.example.finalproject.data.Transaction
 import com.example.finalproject.data.TransactionType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -12,23 +11,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class FinanceViewModel(application: Application) : AndroidViewModel(application) {
+class FinanceViewModel(private val repository: FinanceRepository) : ViewModel() {
 
-    private val database = FinanceDatabase.getDatabase(application)
-    private val transactionDao = database.transactionDao()
-    private val categoryDao = database.categoryDao()
-
-    val categories: StateFlow<List<Category>> = categoryDao.getAllCategories()
+    val categories: StateFlow<List<Category>> = repository.allCategories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allTransactions: StateFlow<List<Transaction>> = transactionDao.getAllTransactions()
+    val allTransactions: StateFlow<List<Transaction>> = repository.allTransactions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _selectedCategoryId = MutableStateFlow<Long?>(null)
@@ -36,8 +30,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     val filteredTransactions: StateFlow<List<Transaction>> = _selectedCategoryId
         .flatMapLatest { id ->
-            if (id == null) transactionDao.getAllTransactions()
-            else transactionDao.getTransactionsByCategory(id)
+            if (id == null) repository.allTransactions
+            else repository.getTransactionsByCategory(id)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -61,39 +55,37 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
 
     // Transactions
     fun addTransaction(transaction: Transaction) {
-        viewModelScope.launch { transactionDao.insertTransaction(transaction) }
+        viewModelScope.launch { repository.insertTransaction(transaction) }
     }
 
     fun updateTransaction(transaction: Transaction) {
-        viewModelScope.launch { transactionDao.updateTransaction(transaction) }
+        viewModelScope.launch { repository.updateTransaction(transaction) }
     }
 
     fun deleteTransaction(transaction: Transaction) {
-        viewModelScope.launch { transactionDao.deleteTransaction(transaction) }
+        viewModelScope.launch { repository.deleteTransaction(transaction) }
     }
 
     fun loadTransaction(id: Long, onLoaded: (Transaction?) -> Unit) {
-        viewModelScope.launch { onLoaded(transactionDao.getTransactionById(id)) }
+        viewModelScope.launch { onLoaded(repository.getTransactionById(id)) }
     }
 
     // Categories
     fun addCategory(category: Category) {
-        viewModelScope.launch { categoryDao.insertCategory(category) }
+        viewModelScope.launch { repository.insertCategory(category) }
     }
 
     fun updateCategory(category: Category) {
-        viewModelScope.launch { categoryDao.updateCategory(category) }
+        viewModelScope.launch { repository.updateCategory(category) }
     }
 
     // Calls onResult(false) if the category has transactions and can't be deleted
     fun deleteCategory(category: Category, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val hasTransactions =
-                transactionDao.getTransactionsByCategory(category.id).first().isNotEmpty()
-            if (hasTransactions) {
+            if (repository.categoryHasTransactions(category.id)) {
                 onResult(false)
             } else {
-                categoryDao.deleteCategory(category)
+                repository.deleteCategory(category)
                 onResult(true)
             }
         }
